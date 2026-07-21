@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.eggs/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+*.cover
+.tox/
+.nox/
+
+# Node / Angular
+node_modules/
+.angular/
+dist/
+out-tsc/
+*.log
+npm-debug.log*
+*.js.map
+
+# Config & secrets (keep config/config-temp.env)
+.env
+.env.*
+!.env.example
+config/config.env
+*.pem
+*.key
+*.p12
+
+# IDE / editor
+.idea/
+.vscode/
+.history/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Runtime / temp
+backend/exports/
+tmp/
+*.tmp
+*.bak
+docker-data/
+
+# Coverage / reports
+coverage/
+lcov.info
+test-results/
+playwright-report/

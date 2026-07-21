@@ -1,0 +1,164 @@
+services:
+  metadata-postgres:
+    image: postgres:16-alpine
+    container_name: emp-metadata-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-metadata_catalog}
+      POSTGRES_USER: ${POSTGRES_USER:-metadata}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-metadata_secret}
+    volumes:
+      - metadata_pg_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-metadata} -d ${POSTGRES_DB:-metadata_catalog}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - emp-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: emp-redis
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - emp-net
+
+  sample-postgres:
+    image: postgres:16-alpine
+    container_name: emp-sample-postgres
+    environment:
+      POSTGRES_DB: transit_payments
+      POSTGRES_USER: transit
+      POSTGRES_PASSWORD: transit_secret
+    volumes:
+      - ./sample-databases/postgres/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - sample_pg_data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transit -d transit_payments"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - emp-net
+
+  sample-mysql:
+    image: mysql:8.0
+    container_name: emp-sample-mysql
+    environment:
+      MYSQL_DATABASE: ecommerce
+      MYSQL_USER: shop
+      MYSQL_PASSWORD: shop_secret
+      MYSQL_ROOT_PASSWORD: root_secret
+    volumes:
+      - ./sample-databases/mysql/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - sample_mysql_data:/var/lib/mysql
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot_secret"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - emp-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: emp-backend
+    environment:
+      EMP_CONFIG_PATH: /config/config.env
+      DATABASE_URL: postgresql+psycopg://metadata:metadata_secret@metadata-postgres:5432/metadata_catalog
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    volumes:
+      - ./config:/config:ro
+      - export_data:/app/exports
+      - ./backend/app:/app/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      metadata-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      sample-postgres:
+        condition: service_healthy
+      sample-mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/liveness"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    networks:
+      - emp-net
+
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: emp-celery-worker
+    command: celery -A app.tasks.celery_app worker --loglevel=INFO --queues=scans,profiling,quality,exports -c 2
+    environment:
+      EMP_CONFIG_PATH: /config/config.env
+      DATABASE_URL: postgresql+psycopg://metadata:metadata_secret@metadata-postgres:5432/metadata_catalog
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    volumes:
+      - ./config:/config:ro
+      - export_data:/app/exports
+      - ./backend/app:/app/app
+    depends_on:
+      metadata-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - emp-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: emp-frontend
+    ports:
+      - "8088:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - emp-net
+
+volumes:
+  metadata_pg_data:
+  sample_pg_data:
+  sample_mysql_data:
+  export_data:
+
+networks:
+  emp-net:
+    driver: bridge
