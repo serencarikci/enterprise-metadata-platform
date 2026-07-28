@@ -11,6 +11,12 @@
 npm-debug.log
 yarn-error.log
 
+# Local env / secrets (never commit real values)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
 # IDEs and editors
 .idea/
 .project

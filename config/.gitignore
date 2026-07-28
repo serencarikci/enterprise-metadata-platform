@@ -1,0 +1,4 @@
+# Ignore real local config. Only templates stay in git.
+*
+!config-temp.env
+!.gitignore

@@ -6,7 +6,6 @@ __pycache__/
 .Python
 .venv/
 venv/
-env/
 *.egg-info/
 .eggs/
 build/
@@ -28,14 +27,23 @@ out-tsc/
 npm-debug.log*
 *.js.map
 
-# Config & secrets (keep config/config-temp.env)
+# Local secrets & real config (NEVER commit)
+# Only example/template files may be tracked, e.g. config/config-temp.env
 .env
 .env.*
 !.env.example
-config/config.env
+!.env.*.example
+config/*
+!config/config-temp.env
+!config/*.example
+!config/*.example.*
+!config/*-temp.env
+!config/*-example.env
 *.pem
 *.key
 *.p12
+*.secret
+credentials*.json
 
 # IDE / editor
 .idea/
